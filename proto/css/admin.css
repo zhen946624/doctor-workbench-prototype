@@ -1,0 +1,14 @@
+body.admin .sider { width: 232px; }
+body.admin .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+body.admin .lab { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--sub); }
+body.admin .lab > b { color: var(--ink); font-weight: 600; }
+body.admin .span-2 { grid-column: 1 / -1; }
+body.admin .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+body.admin .card h2 { margin: 0 0 10px; font-size: 16px; font-family: "Songti SC", "STSong", "SimSun", serif; letter-spacing: 1px; }
+body.admin .card + .card { margin-top: 0; }
+body.admin section.card { margin-bottom: 12px; }
+body.admin .check { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px dashed #f3eadf; }
+@media (max-width: 900px) {
+  body.admin .form-grid, body.admin .grid-2, body.admin .grid-3, body.admin .grid-4 { grid-template-columns: 1fr; }
+  body.admin .span-2 { grid-column: auto; }
+}
