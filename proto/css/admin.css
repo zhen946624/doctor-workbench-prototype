@@ -85,11 +85,22 @@ body.admin .q-field { display: flex; align-items: center; gap: 8px; min-width: 0
 body.admin .q-field > span { flex: none; width: 72px; text-align: right; }
 body.admin .q-field .control { flex: 1; min-width: 0; max-width: none; }
 body.admin .q-actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+body.admin .query.query-inline { display: flex; align-items: center; gap: 12px; }
+body.admin .query.query-inline .q-field { flex: 1; max-width: 560px; }
+body.admin .query.query-inline .q-field > span { width: auto; text-align: left; }
+body.admin .query.query-inline .q-actions { grid-column: auto; flex: none; }
 body.admin .query .sub { margin-right: auto; }
 body.admin .status-tabs { display: flex; gap: 0; padding: 0; margin: 0 0 12px; border-bottom: 1px solid #efe4d6; }
 body.admin .status-tabs .chip { height: 40px; border: 0; border-radius: 0; background: transparent; color: #8a7568; border-bottom: 2px solid transparent; }
 body.admin .status-tabs .chip.on { background: transparent; color: #e07a32; border-bottom-color: #e07a32; font-weight: 600; }
-body.admin .pager { display: flex; justify-content: flex-end; padding: 12px 0 0; color: #8a7568; font-size: 13px; }
+body.admin .pager { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 0 0; color: #8a7568; font-size: 13px; }
+body.admin .pager .btn[disabled] { opacity: .4; cursor: default; }
+body.admin .page-num { min-width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: #8a7568; padding: 0 8px; }
+body.admin .page-num.on { background: #fff4e8; color: #c45c24; font-weight: 600; }
+body.admin .table th.seq,
+body.admin .table td.seq { width: 56px; text-align: center; color: #8a7568; font-variant-numeric: tabular-nums; }
+body.admin .table th.account,
+body.admin .table td.account { padding-right: 36px; white-space: nowrap; }
 body.admin .modal footer { justify-content: flex-end; gap: 8px; }
 body.admin .card .chips { padding: 0 0 12px; }
 body.admin .table-wrap { width: 100%; overflow: auto; }
@@ -102,16 +113,22 @@ body.admin .table .control { height: 34px; }
 body.admin .table td.num,
 body.admin .table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 body.admin .table td.ops,
-body.admin .table th.ops { width: 1%; white-space: nowrap; text-align: right; }
-body.admin .ops { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; }
+body.admin .table th.ops { display: table-cell; width: 1%; white-space: nowrap; text-align: right; padding-left: 20px; }
+body.admin .ops:not(td):not(th) { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; }
 body.admin .ops .btn { height: 32px; }
 body.admin .ops .btn-text { height: 32px; padding: 0 8px; }
 body.admin .table tr.on td { background: #fff6ec; }
 body.admin .nest { margin-top: 8px; box-shadow: none; border-style: dashed; }
 body.admin .empty { padding: 18px 8px; }
+body.admin .detail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+body.admin .detail-head .avatar { width: 48px; height: 48px; font-size: 20px; flex: none; }
+body.admin .detail-head .tags { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+body.admin .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+body.admin .facts .kv b { font-weight: 600; text-align: right; }
 @media (max-width: 1100px) {
   body.admin .board,
   body.admin .pair,
+  body.admin .facts,
   body.admin .form-grid,
   body.admin .grid-2,
   body.admin .grid-3,
