@@ -1,14 +1,50 @@
 body.admin .sider { width: 232px; }
-body.admin .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
-body.admin .lab { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--sub); }
+body.admin .page { padding: 16px 20px 36px; }
+body.admin .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: start; }
+body.admin .lab { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--sub); min-width: 0; }
 body.admin .lab > b { color: var(--ink); font-weight: 600; }
 body.admin .span-2 { grid-column: 1 / -1; }
-body.admin .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-body.admin .card h2 { margin: 0 0 10px; font-size: 16px; font-family: "Songti SC", "STSong", "SimSun", serif; letter-spacing: 1px; }
+body.admin .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+body.admin .toolbar .control { flex: 1; min-width: 160px; max-width: 320px; }
+body.admin .card h2 { margin: 0 0 12px; font-size: 16px; font-weight: 650; font-family: "Songti SC", "STSong", "SimSun", serif; letter-spacing: 1px; }
 body.admin .card + .card { margin-top: 0; }
 body.admin section.card { margin-bottom: 12px; }
 body.admin .check { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px dashed #f3eadf; }
-@media (max-width: 900px) {
-  body.admin .form-grid, body.admin .grid-2, body.admin .grid-3, body.admin .grid-4 { grid-template-columns: 1fr; }
+body.admin .check:last-child { border-bottom: 0; }
+body.admin .kv:last-child,
+body.admin .entry:last-child { border-bottom: 0; }
+body.admin .board,
+body.admin .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; margin-bottom: 12px; }
+body.admin .board > .card,
+body.admin .pair > .card { margin-bottom: 0; min-width: 0; }
+body.admin .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body.admin .stat { min-width: 0; }
+body.admin .stat span { display: block; }
+body.admin .stat b { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; font-size: 26px; font-weight: 750; line-height: 1.2; color: #2f261f; }
+body.admin .card .chips { padding: 0 0 12px; }
+body.admin .table-wrap { width: 100%; overflow: auto; }
+body.admin .table-wrap .table { min-width: 720px; }
+body.admin .pair .table-wrap .table,
+body.admin .board .table-wrap .table { min-width: 0; }
+body.admin .table th { background: #fbf6f0; font-size: 12px; font-weight: 600; white-space: nowrap; }
+body.admin .table td { vertical-align: middle; }
+body.admin .table .control { height: 34px; }
+body.admin .table td.num,
+body.admin .table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+body.admin .table td.ops,
+body.admin .table th.ops { width: 1%; white-space: nowrap; text-align: right; }
+body.admin .ops { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; }
+body.admin .ops .btn { height: 32px; }
+body.admin .ops .btn-text { height: 32px; padding: 0 8px; }
+body.admin .table tr.on td { background: #fff6ec; }
+body.admin .nest { margin-top: 8px; box-shadow: none; border-style: dashed; }
+body.admin .empty { padding: 18px 8px; }
+@media (max-width: 1100px) {
+  body.admin .board,
+  body.admin .pair,
+  body.admin .form-grid,
+  body.admin .grid-2,
+  body.admin .grid-3,
+  body.admin .grid-4 { grid-template-columns: 1fr; }
   body.admin .span-2 { grid-column: auto; }
 }
