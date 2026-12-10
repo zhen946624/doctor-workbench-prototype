@@ -366,7 +366,7 @@
     ["工作室", [["studio", "业务开通"], ["inquiry", "问诊档位"]]],
     ["咨询", [["tools", "会话工具"], ["form", "问诊单"], ["follow", "随访单"], ["reason", "退诊与投诉"]]],
     ["开方", [["rxrule", "开方档位"], ["pharmacy", "药房"], ["herb", "药材目录"], ["dosage", "剂型"], ["west", "西药目录"]]],
-    ["供给", [["exam", "检查检验"], ["goods", "商品"], ["protocol", "明医好方"], ["report", "报告解读"], ["clinic", "门诊预约"]]],
+    ["供给", [["exam", "检查检验"], ["goods", "商品"], ["protocol", "明医好方"], ["clinic", "门诊预约"]]],
     ["内容", [["classic", "经典"], ["notice", "平台公告"], ["campaign", "营销活动"]]],
     ["履约", [["order", "订单处理"], ["pharmacist", "药师审方"], ["finance", "收入结算"], ["broker", "经纪人"], ["clone", "数字分身"]]]
   ];
@@ -394,7 +394,7 @@
     order: ["订单处理", "确认支付、拍方划价、发货和签收"],
     pharmacist: ["药师审方", "驳回不符合的处方。通过由医生在诊疗工具里完成"],
     report: ["报告解读", "登记检验和基因结果。解读由医生自己填写"],
-    clinic: ["门诊预约", "到诊后标成已就诊。取消和未就诊由医生自己操作"],
+    clinic: ["门诊预约", "医生端可选的出诊点。到诊、取消由医生在手机上处理"],
     system: ["账号", "助理时段、协议和注销须知。密码和外观由医生自己改"],
     finance: ["收入结算", "审核提现和收款卡"],
     broker: ["经纪人", "审核医生提交的绑定申请"],
@@ -495,6 +495,7 @@
     if (S.doc && S.doc.cert === "审核中") push("证照", "医师证照", S.doc.name || "", "", "审核中", "#/cert");
     const orderWait = ["待划价", "待支付", "待发货", "已发货"];
     (S.orders || []).forEach((o) => {
+      if (String(o.kind).includes("问诊")) return;
       const paired = o.status === "待审方" && (S.prescriptions || []).some((x) => x.status === "待审方" && x.patient === o.patient);
       if (paired) return;
       if (o.status === "待审方" || orderWait.indexOf(o.status) >= 0) push("订单", (o.kind || "订单") + " " + (o.no || ""), o.patient || "", o.time || "", o.status, "#/order");
@@ -510,8 +511,6 @@
     (S.brokerQueue || []).forEach((x) => { if (x.status === "待审核") push("经纪人", x.name || "", x.phone || "", "", "待审核", "#/broker"); });
     (S.complaints || []).forEach((c) => { if (c.status === "待处理") push("投诉", c.reason || "投诉", c.patient || "", c.time || "", "待处理", "#/reason"); });
     (S.feedbacks || []).forEach((f) => { if (f.status === "待处理") push("反馈", f.text || "反馈", "", f.time || "", "待处理", "#/reason"); });
-    (S.appointments || []).forEach((a) => { if (a.status === "已约") push("门诊", a.complaint || "门诊预约", a.who || "", a.when || "", "已约", "#/clinic"); });
-    (S.genes || []).forEach((g) => { if (g.status === "未出结果") push("基因", g.name || "基因检测", g.patient || "", "", "未出结果", "#/report"); });
     return rows;
   }
   function badge(id) {
@@ -520,10 +519,9 @@
       : id === "pharmacist" ? S.prescriptions.filter((x) => x.status === "待审方").length
       : id === "finance" ? S.withdraws.filter((x) => x.status === "待审核").length
       : id === "broker" ? S.brokerQueue.filter((x) => x.status === "待审核").length
-      : id === "report" ? (S.genes || []).filter((x) => x.status === "未出结果").length
       : id === "reason" ? S.feedbacks.filter((x) => x.status === "待处理").length + S.complaints.filter((x) => x.status === "待处理").length
       : id === "org" ? S.orgs.filter((x) => x.status === "审核中").length
-      : id === "order" ? S.orders.filter((x) => ["待划价", "待支付", "待审方", "待发货", "已发货"].indexOf(x.status) >= 0).length
+      : id === "order" ? S.orders.filter((x) => !String(x.kind).includes("问诊") && ["待划价", "待支付", "待审方", "待发货", "已发货"].indexOf(x.status) >= 0).length
       : 0;
     return n ? `<i class="nav-badge">${n}</i>` : "";
   }
@@ -578,6 +576,7 @@
   }
   function tabBar() {
     const name = route();
+    if (Array.isArray(S.tabs)) S.tabs = S.tabs.filter(knownPage);
     const tabs = Array.isArray(S.tabs) ? S.tabs : [];
     const items = tabs.map((id) => {
       const label = pageLabel(id);
@@ -621,14 +620,13 @@
     const statBtn = (label, value, key) => `<button type="button" class="${on(key)}" data-act="user-filter" data-v="${esc(key)}"><b>${value}</b><span>${esc(label)}</span></button>`;
     const statLink = (label, value, href) => `<a href="${href}"><b>${value}</b><span>${esc(label)}</span></a>`;
     const users = `<div class="dash-stats">${statBtn("医生用户", doctors.length, "全部")}${statBtn("已认证", countCert("已通过"), "已通过")}${statBtn("待认证", countCert("未提交"), "未提交")}${statBtn("待审核", countCert("审核中"), "审核中")}</div><div class="dash-line"></div><div class="dash-stats cols3">${statBtn("本月新增", monthNew, "本月")}${statBtn("近7日活跃", active, "活跃")}<div><b>${Object.keys(orgs).length}</b><span>执业机构</span></div></div>`;
-    const pendingOrders = (S.orders || []).filter((o) => ["待划价", "待支付", "待审方", "待发货", "已发货"].indexOf(o.status) >= 0).length;
+    const pendingOrders = (S.orders || []).filter((o) => !String(o.kind).includes("问诊") && ["待划价", "待支付", "待审方", "待发货", "已发货"].indexOf(o.status) >= 0).length;
     const pendingRx = (S.prescriptions || []).filter((x) => x.status === "待审方").length;
     const pendingOrg = (S.orgs || []).filter((o) => o.status === "审核中").length;
     const pendingWd = (S.withdraws || []).filter((w) => w.status === "待审核").length;
     const pendingBroker = (S.brokerQueue || []).filter((x) => x.status === "待审核").length;
     const pendingTalk = (S.complaints || []).filter((c) => c.status === "待处理").length + (S.feedbacks || []).filter((f) => f.status === "待处理").length;
-    const pendingVisit = (S.appointments || []).filter((a) => a.status === "已约").length;
-    const work = `<div class="dash-stats">${statBtn("待审证照", countCert("审核中"), "审核中")}${statLink("待审机构", pendingOrg, "#/org")}${statLink("待审提现", pendingWd, "#/finance")}${statLink("待审经纪人", pendingBroker, "#/broker")}</div><div class="dash-line"></div><div class="dash-stats">${statLink("待审处方", pendingRx, "#/pharmacist")}${statLink("待处理订单", pendingOrders, "#/order")}${statLink("待处理反馈", pendingTalk, "#/reason")}${statLink("待就诊", pendingVisit, "#/clinic")}</div>`;
+    const work = `<div class="dash-stats">${statBtn("待审证照", countCert("审核中"), "审核中")}${statLink("待审机构", pendingOrg, "#/org")}${statLink("待审提现", pendingWd, "#/finance")}${statLink("待审经纪人", pendingBroker, "#/broker")}</div><div class="dash-line"></div><div class="dash-stats cols3">${statLink("待审处方", pendingRx, "#/pharmacist")}${statLink("待处理订单", pendingOrders, "#/order")}${statLink("待处理反馈", pendingTalk, "#/reason")}</div>`;
     const filters = [["全部", "全部"], ["待认证", "未提交"], ["待审核", "审核中"], ["已认证", "已通过"], ["本月新增", "本月"], ["近7日活跃", "活跃"]];
     const chips = `<div class="chips">${filters.map(([label, key]) => `<button type="button" class="chip${on(key)}" data-act="user-filter" data-v="${esc(key)}">${label}</button>`).join("")}</div>`;
     const certTag = (cert) => {
@@ -641,7 +639,7 @@
     const names = { "全部": "全部医生", "未提交": "待认证", "审核中": "待审核", "已通过": "已认证", "已退回": "已退回", "本月": "本月新增", "活跃": "近7日活跃" };
     const todos = homeTodos();
     const list = todos.map((t) => `<a class="todo" href="${t.href}"><span class="tag">${esc(t.kind)}</span><span class="todo-main"><b>${esc(t.title)}</b>${t.who ? `<span class="sub">${esc(t.who)}</span>` : ""}</span><span class="todo-time sub">${esc(t.time || "")}</span>${tag(t.status)}<span class="todo-go">去处理</span></a>`).join("");
-    return block("医生用户", `<p class="sub">医生端全部医师账号。点数字可以筛下面的名单。当前接入的是手机原型正在使用的那位医生。</p>${users}`) + block("平台待处理", `<p class="sub">运营要处理的审核和履约，按全部医生汇总。点待审证照会筛出还在审核中的医生。</p>${work}`) + block("医生名单", `<p class="sub">${esc(names[filter] || "全部医生")} ${shown.length} 人</p>${roster}`) + block("待办事项", `<p class="sub">${todos.length ? "还有 " + todos.length + " 件要处理。接诊、结束问诊和报告解读由医生在手机上完成。" : "当前没有要处理的事项。"}</p>${list || `<div class="empty">证照、订单、审方、提现、机构和门诊都已处理完。</div>`}`);
+    return block("医生用户", `<p class="sub">医生端全部医师账号。点数字可以筛下面的名单。当前接入的是手机原型正在使用的那位医生。</p>${users}`) + block("平台待处理", `<p class="sub">运营要处理的审核和履约，按全部医生汇总。点待审证照会筛出还在审核中的医生。</p>${work}`) + block("医生名单", `<p class="sub">${esc(names[filter] || "全部医生")} ${shown.length} 人</p>${roster}`) + block("待办事项", `<p class="sub">${todos.length ? "还有 " + todos.length + " 件要处理。问诊、开方、门诊和报告解读由医生在手机上完成。" : "当前没有要处理的事项。"}</p>${list || `<div class="empty">证照、订单、审方、提现和机构都已处理完。</div>`}`);
   }
   function certLabel(cert) {
     const label = cert === "未提交" ? "待认证" : cert === "审核中" ? "待审核" : cert === "已通过" ? "已认证" : "已退回";
@@ -794,13 +792,11 @@
     return `<span class="ops">${handle}<button type="button" class="btn btn-text" data-act="order-detail" data-id="${o.id}">详情</button></span>`;
   }
   function pageOrder() {
-    const kind = S.orderKind || "全部";
     const st = S.orderStatus || "全部";
     const q = (S.orderQ || "").trim();
-    const statuses = ["全部", "待支付", "待划价", "待审方", "待发货", "已发货", "问诊中", "已签收", "已驳回"];
+    const statuses = ["全部", "待支付", "待划价", "待审方", "待发货", "已发货", "已签收", "已驳回"];
     const rows = S.orders.filter((o) => {
-      if (kind === "问诊" && !String(o.kind).includes("问诊")) return false;
-      if (kind === "处方" && String(o.kind).includes("问诊")) return false;
+      if (String(o.kind).includes("问诊")) return false;
       if (st !== "全部" && o.status !== st) return false;
       const who = (S.orderWho || "").trim();
       if (who && String(o.patient || "").indexOf(who) < 0) return false;
@@ -808,10 +804,9 @@
       return !q || blob.indexOf(q) >= 0;
     });
     const doctorOf = (row) => esc((row && row.doctor) || (S.doc && S.doc.name) || "");
-    const kindChips = ["全部", "问诊", "处方"].map((k) => `<button type="button" class="chip${kind === k ? " on" : ""}" data-act="order-kind" data-k="${k}">${k}</button>`).join("");
     const stChips = statuses.map((k) => `<button type="button" class="chip${st === k ? " on" : ""}" data-act="order-status" data-k="${k}">${k}</button>`).join("");
     const orderQuery = `<div class="query"><label class="q-field"><span>订单编号</span><input class="control" data-bind="orderQ" placeholder="请输入订单编号" value="${esc(S.orderQ || "")}"/></label><label class="q-field"><span>患者</span><input class="control" data-bind="orderWho" placeholder="请输入患者姓名" value="${esc(S.orderWho || "")}"/></label><div class="q-actions"><button type="button" class="btn btn-primary" data-act="query">搜索</button><button type="button" class="btn btn-ghost" data-act="query-reset" data-k="orderQ,orderWho">清空</button></div></div>`;
-    return block("处理订单", `<p class="sub">先搜索，再用页签看状态，点办理后在弹层里确认。接诊和结束问诊由医生在会话里操作。</p>${orderQuery}<div class="status-tabs">${kindChips}</div><div class="status-tabs">${stChips}</div><div class="table-wrap"><table class="table"><thead><tr><th>单号</th><th>医生</th><th>患者</th><th>类型</th><th>下单时间</th><th>支付</th><th class="num">金额</th><th>状态</th><th class="ops">操作</th></tr></thead><tbody>${rows.map((o) => `<tr><td>${esc(o.no)}</td><td>${doctorOf(o)}</td><td>${esc(o.patient)}</td><td>${esc(o.kind)}</td><td>${esc(o.time || "")}</td><td>${o.pay ? tag(o.pay) : ""}</td><td class="num">¥${o.amount}</td><td>${tag(o.status)}${o.reject ? `<div class="sub">驳回：${esc(o.reject)}</div>` : ""}</td><td class="ops">${orderAct(o)}</td></tr>`).join("") || `<tr><td class="empty" colspan="9">暂无数据</td></tr>`}</tbody></table></div>${pager(rows.length)}`);
+    return block("处理订单", `<p class="sub">这里只办理划价、支付、发货和签收。问诊由医生在手机会话里完成。</p>${orderQuery}<div class="status-tabs">${stChips}</div><div class="table-wrap"><table class="table"><thead><tr><th>单号</th><th>医生</th><th>患者</th><th>类型</th><th>下单时间</th><th>支付</th><th class="num">金额</th><th>状态</th><th class="ops">操作</th></tr></thead><tbody>${rows.map((o) => `<tr><td>${esc(o.no)}</td><td>${doctorOf(o)}</td><td>${esc(o.patient)}</td><td>${esc(o.kind)}</td><td>${esc(o.time || "")}</td><td>${o.pay ? tag(o.pay) : ""}</td><td class="num">¥${o.amount}</td><td>${tag(o.status)}${o.reject ? `<div class="sub">驳回：${esc(o.reject)}</div>` : ""}</td><td class="ops">${orderAct(o)}</td></tr>`).join("") || `<tr><td class="empty" colspan="9">暂无数据</td></tr>`}</tbody></table></div>${pager(rows.length)}`);
   }
   function pagePharmacist() {
     const f = S.rxFilter || "待审方";
@@ -829,12 +824,8 @@
     return block("检验报告", `<p class="sub">登记患者交上来的报告。解读意见由医生在手机上填写并发送。</p><div class="toolbar"><button type="button" class="btn btn-primary" data-act="report-new">登记一份</button></div>${reports}`) + block("基因检测", `<p class="sub">实验室结果出来前，医生端只看到未出结果。</p><div class="toolbar"><button type="button" class="btn btn-primary" data-act="gene-new">登记一份</button></div>${genes}`);
   }
   function pageClinic() {
-    const doctorOf = (row) => esc((row && row.doctor) || (S.doc && S.doc.name) || "");
-    const cf = S.clinicFilter || "全部";
-    const clinicRows = S.appointments.filter((a) => cf === "全部" || a.status === cf);
-    const appts = `<div class="table-wrap"><table class="table"><thead><tr><th>时间</th><th>医生</th><th>患者</th><th>主诉</th><th>机构</th><th>费用</th><th>状态</th><th class="ops">操作</th></tr></thead><tbody>${clinicRows.map((a) => `<tr><td>${esc(a.when)}</td><td>${doctorOf(a)}</td><td>${esc(a.who)}</td><td>${esc(a.complaint)}</td><td>${esc(a.org)}</td><td>${esc(a.fee || "")}</td><td>${tag(a.status)}</td><td class="ops">${a.status === "已约" ? `<button type="button" class="btn btn-text" data-act="clinic-handle" data-id="${a.id}">办理</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
     const spots = `<div class="table-wrap"><table class="table"><thead><tr><th>门诊点</th><th>费用说明</th><th>时段</th><th>开放预约</th><th class="ops">操作</th></tr></thead><tbody>${(S.clinics || []).map((c, i) => `<tr><td><input class="control" data-bind="clinics.${i}.name" value="${esc(c.name)}"/></td><td><input class="control" data-bind="clinics.${i}.fee" value="${esc(c.fee)}"/></td><td><input class="control" data-bind="clinics.${i}.slots" value="${esc(c.slots)}"/></td><td><button type="button" class="switch${c.on ? " on" : ""}" data-act="toggle" data-path="clinics.${i}.on" aria-label="开放"></button></td><td class="ops"><button type="button" class="btn btn-text" data-act="del-id" data-list="clinics" data-id="${c.id}">删除</button></td></tr>`).join("")}</tbody></table></div>`;
-    return block("预约", `<p class="sub">取消和未就诊由医生在手机上的门诊预约里操作。患者到诊后，在这里标成已就诊。</p>${statusTabs([["全部", "全部"], ["已约", "已约"], ["已就诊", "已就诊"]], cf, "clinic-filter")}${appts}${pager(clinicRows.length)}`) + block("门诊点", `<p class="sub">医生端门诊预约使用这些出诊点。关闭后不再接受新的预约。</p><div class="toolbar"><button type="button" class="btn btn-primary" data-act="clinic-new">新增门诊点</button></div>${spots}`);
+    return block("门诊点", `<p class="sub">医生端门诊预约使用这些出诊点。患者到诊、取消和未就诊由医生在手机上处理。</p><div class="toolbar"><button type="button" class="btn btn-primary" data-act="clinic-new">新增门诊点</button></div>${spots}`);
   }
   function pageFinance() {
     const b = S.bank || {};
@@ -877,7 +868,7 @@
     rxrule: pageRx, tools: pageTools, pharmacy: pagePharmacy, herb: pageHerb, dosage: pageDosage,
     west: pageWest, exam: pageExam, goods: pageGoods, form: pageForm, follow: pageFollow, protocol: pageProtocol,
     classic: pageClassic, notice: pageNotice, campaign: pageCampaign, order: pageOrder,
-    pharmacist: pagePharmacist, report: pageReport, clinic: pageClinic, finance: pageFinance,
+    pharmacist: pagePharmacist, clinic: pageClinic, finance: pageFinance,
     broker: pageBroker, clone: pageClone, reason: pageReason, system: pageSystem
   };
 
@@ -1257,12 +1248,6 @@
       const b = findId("brokerQueue", id);
       if (!b) return;
       openModal("审核经纪人", facts([["医生", (S.doc && S.doc.name) || ""], ["姓名", b.name], ["手机", b.phone]]), cancelBtn() + `<button type="button" class="btn btn-danger" data-act="status" data-list="brokerQueue" data-id="${id}" data-v="已拒绝">拒绝</button><button type="button" class="btn btn-primary" data-act="broker-pass" data-id="${id}">通过</button>`);
-      return;
-    }
-    if (act === "clinic-handle") {
-      const a = findId("appointments", id);
-      if (!a) return;
-      openModal("确认到诊", facts([["医生", (S.doc && S.doc.name) || ""], ["患者", a.who], ["时间", a.when], ["主诉", a.complaint], ["机构", a.org || ""]]), cancelBtn() + `<button type="button" class="btn btn-primary" data-act="status" data-list="appointments" data-id="${id}" data-v="已就诊">确认已就诊</button>`);
       return;
     }
     if (act === "talk-handle") {
