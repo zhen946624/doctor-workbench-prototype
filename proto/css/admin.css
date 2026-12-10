@@ -61,6 +61,7 @@ body.admin .stat { min-width: 0; }
 body.admin .stat span { display: block; }
 body.admin .stat b { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; font-size: 26px; font-weight: 750; line-height: 1.2; color: #2f261f; }
 body.admin .dash-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: center; gap: 8px; }
+body.admin .dash-stats.cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 body.admin .dash-stats > * { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 4px; color: inherit; text-decoration: none; border-radius: 12px; }
 body.admin .dash-stats button { width: 100%; border: 0; background: transparent; cursor: pointer; font: inherit; }
 body.admin .dash-stats a:hover,
@@ -79,6 +80,17 @@ body.admin .todo-main .sub { display: block; }
 body.admin .todo-time { white-space: nowrap; }
 body.admin .todo .tag { margin: 0; justify-self: start; }
 body.admin .todo-go { color: #c45c24; font-size: 13px; white-space: nowrap; }
+body.admin .query { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; align-items: center; margin: 0 0 12px; padding: 16px 16px 12px; background: #fffdfb; border: 1px solid #efe4d6; border-radius: 8px; }
+body.admin .q-field { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; color: #3a2e26; }
+body.admin .q-field > span { flex: none; width: 72px; text-align: right; }
+body.admin .q-field .control { flex: 1; min-width: 0; max-width: none; }
+body.admin .q-actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+body.admin .query .sub { margin-right: auto; }
+body.admin .status-tabs { display: flex; gap: 0; padding: 0; margin: 0 0 12px; border-bottom: 1px solid #efe4d6; }
+body.admin .status-tabs .chip { height: 40px; border: 0; border-radius: 0; background: transparent; color: #8a7568; border-bottom: 2px solid transparent; }
+body.admin .status-tabs .chip.on { background: transparent; color: #e07a32; border-bottom-color: #e07a32; font-weight: 600; }
+body.admin .pager { display: flex; justify-content: flex-end; padding: 12px 0 0; color: #8a7568; font-size: 13px; }
+body.admin .modal footer { justify-content: flex-end; gap: 8px; }
 body.admin .card .chips { padding: 0 0 12px; }
 body.admin .table-wrap { width: 100%; overflow: auto; }
 body.admin .table-wrap .table { min-width: 720px; }
@@ -105,6 +117,8 @@ body.admin .empty { padding: 18px 8px; }
   body.admin .grid-3,
   body.admin .grid-4 { grid-template-columns: 1fr; }
   body.admin .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.admin .dash-stats.cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.admin .query { grid-template-columns: 1fr; }
   body.admin .todo { grid-template-columns: 64px minmax(0, 1fr) auto; }
   body.admin .todo-time { display: none; }
   body.admin .span-2 { grid-column: auto; }
