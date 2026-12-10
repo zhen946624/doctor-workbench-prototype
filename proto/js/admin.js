@@ -135,6 +135,10 @@
       notices: clone(D.notices),
       articles: clone(D.articles),
       cases: [{ id: "mc1", name: "脾胃虚弱胃胀案", patient: "李超", status: "展示中" }],
+      campaigns: [
+        { id: "mk1", name: "第八届膏方节", kind: "专题活动", start: "2026-11-01", end: "2026-12-31", body: "把合适的膏方分享给正在调理的患者。", on: true },
+        { id: "mk2", name: "冬至养生周", kind: "患教活动", start: "2026-12-21", end: "2026-12-27", body: "把节气调理说明发给正在服药的患者。", on: false }
+      ],
       campaign: { on: true, title: "第八届膏方节", body: "把合适的膏方分享给正在调理的患者。" },
       posterTpls: ["暖杏", "新绿", "澄蓝", "麦黄"],
       cardStyles: ["名片海报", "日签海报"],
@@ -269,12 +273,18 @@
   function meName() { return ((S.me && S.me.name) || "").trim() || "管理员"; }
 
   let S = baseState();
-  const SKIP = { auth: 1, login: 1, toast: 1, modal: 1, q: 1, me: 1 };
+  S.userMenu = false;
+  S.tabs = [];
+  const SKIP = { auth: 1, login: 1, toast: 1, modal: 1, q: 1, me: 1, userMenu: 1, tabs: 1 };
   function load() {
     try {
       const dump = JSON.parse(localStorage.getItem(KEY) || "null");
       if (!dump || dump.ver !== 1) return;
       Object.keys(dump).forEach((k) => { if (k !== "ver" && k in S && !SKIP[k]) S[k] = dump[k]; });
+      if (!Array.isArray(dump.campaigns)) {
+        const c = dump.campaign && typeof dump.campaign === "object" ? dump.campaign : {};
+        S.campaigns = [{ id: "mk1", name: c.title || "第八届膏方节", kind: "专题活动", start: "2026-11-01", end: "2026-12-31", body: c.body || "把合适的膏方分享给正在调理的患者。", on: c.on !== false }];
+      }
     } catch (e) {}
   }
   const LISTS = ["orders", "prescriptions", "reports", "withdraws", "bills", "complaints", "feedbacks", "appointments", "notices", "coupons", "genes", "articles", "brokerQueue"];
@@ -283,6 +293,7 @@
     if (prev && prev.ver === 1 && (prev.rev || 0) !== (S._rev || 0)) {
       LISTS.forEach((k) => { if (Array.isArray(prev[k])) S[k] = ZSLoop.mergeById(S[k], prev[k]); });
     }
+    syncCampaign();
     const dump = { ver: 1 };
     Object.keys(S).forEach((k) => { if (!SKIP[k] && k.charAt(0) !== "_") dump[k] = S[k]; });
     if (prev && prev.ver === 1) {
@@ -311,7 +322,7 @@
     ["咨询", [["tools", "会话工具"], ["form", "问诊单"], ["follow", "随访单"], ["reason", "退诊与投诉"]]],
     ["开方", [["rxrule", "开方档位"], ["pharmacy", "药房"], ["herb", "药材目录"], ["dosage", "剂型"], ["west", "西药目录"]]],
     ["供给", [["exam", "检查检验"], ["goods", "商品"], ["protocol", "明医好方"], ["report", "报告解读"], ["clinic", "门诊预约"]]],
-    ["内容", [["classic", "经典与舌诊"], ["notice", "平台公告"], ["campaign", "活动与海报"]]],
+    ["内容", [["classic", "经典与舌诊"], ["notice", "平台公告"], ["campaign", "营销活动"]]],
     ["履约", [["order", "订单处理"], ["pharmacist", "药师审方"], ["finance", "收入结算"], ["broker", "经纪人"], ["clone", "数字分身"]]]
   ];
   const META = {
@@ -334,7 +345,7 @@
     protocol: ["明医好方", "医生端可调用的协定方"],
     classic: ["经典与舌诊", "经典目录、舌诊词条、钱克换算、五运六气"],
     notice: ["平台公告", "下发到医生端通知里的平台公告"],
-    campaign: ["活动与海报", "膏方节是否开启，以及海报模版"],
+    campaign: ["营销活动", "配置医生端工作室展示的营销活动"],
     order: ["订单处理", "确认支付、拍方划价、发货和签收"],
     pharmacist: ["药师审方", "驳回不符合的处方。通过由医生在诊疗工具里完成"],
     report: ["报告解读", "登记检验和基因结果。解读由医生自己填写"],
@@ -367,6 +378,21 @@
     S.toast = msg;
     render();
     setTimeout(() => { if (S.toast === msg) { S.toast = ""; const el = document.querySelector(".app-toast"); if (el) el.remove(); } }, 1800);
+  }
+  let codeTimer = null;
+  let codeLeft = 0;
+  function armCodeWait() {
+    codeLeft = 60;
+    if (codeTimer) return;
+    codeTimer = setInterval(() => {
+      if (codeLeft > 0) codeLeft -= 1;
+      const btn = document.querySelector("[data-act=send-code]");
+      if (btn) { btn.textContent = codeLeft > 0 ? codeLeft + "秒" : "获取验证码"; btn.disabled = codeLeft > 0; }
+      if (!codeLeft) { clearInterval(codeTimer); codeTimer = null; }
+    }, 1000);
+  }
+  function codeBtn() {
+    return `<button type="button" class="btn-code" data-act="send-code" ${codeLeft > 0 ? "disabled" : ""}>${codeLeft > 0 ? codeLeft + "秒" : "获取验证码"}</button>`;
   }
   function done(msg) { if (msg) toast(msg); else { save(); render(); } }
   function tag(status) {
@@ -416,18 +442,46 @@
   function sider() {
     const name = route();
     const q = (S.q || "").trim();
-    return `<aside class="sider"><a class="sider-brand" href="#/home"><div class="brand-mark" style="margin:0">配</div><div><b>仲圣</b><span>医生端开发配置</span></div></a><div class="nav-scroll">${NAV.map(([label, items]) => {
+    return `<aside class="sider"><a class="sider-brand" href="#/home"><div class="brand-mark" style="margin:0">配</div><div><b>仲圣</b><span>医生端管理后台</span></div></a><div class="sider-search"><input data-bind="q" data-live="1" placeholder="搜索配置" value="${esc(S.q)}"/></div><div class="nav-scroll">${NAV.map(([label, items]) => {
       const shown = items.filter((x) => !q || x[1].includes(q) || label.includes(q));
       if (!shown.length) return "";
       return `<div class="nav-label">${label}</div>${shown.map(([id, text]) => `<a class="nav-item${name === id ? " on" : ""}" href="#/${id}"><i class="dot"></i>${text}${badge(id)}</a>`).join("")}`;
     }).join("")}</div></aside>`;
   }
+  function pageLabel(id) {
+    for (let i = 0; i < NAV.length; i++) {
+      const hit = NAV[i][1].find((x) => x[0] === id);
+      if (hit) return hit[1];
+    }
+    return (META[id] && META[id][0]) || "页面";
+  }
+  function knownPage(id) { return NAV.some((g) => g[1].some((x) => x[0] === id)); }
+  function rememberTabs() {
+    try { sessionStorage.setItem("zs-admin-tabs", JSON.stringify(S.tabs || [])); } catch (e) {}
+  }
+  function touchTab(id) {
+    if (!knownPage(id)) return;
+    if (!Array.isArray(S.tabs)) S.tabs = [];
+    if (S.tabs.indexOf(id) < 0) S.tabs.push(id);
+    rememberTabs();
+  }
+  function tabBar() {
+    const name = route();
+    const tabs = Array.isArray(S.tabs) ? S.tabs : [];
+    const items = tabs.map((id) => {
+      const label = pageLabel(id);
+      const close = tabs.length > 1 || id !== "home" ? `<button type="button" class="page-tab-x" data-act="tab-close" data-id="${id}" aria-label="关闭${esc(label)}">×</button>` : "";
+      return `<div class="page-tab${id === name ? " on" : ""}"><a href="#/${id}">${esc(label)}</a>${close}</div>`;
+    }).join("");
+    const user = `<div class="user-btn"><a class="user-id" href="#/system"><span class="avatar">${esc(meName().slice(0, 1))}</span>${esc(meName())}</a><button type="button" class="user-caret${S.userMenu ? " on" : ""}" data-act="user-menu" aria-label="账号菜单" aria-expanded="${S.userMenu ? "true" : "false"}"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>${S.userMenu ? `<div class="user-pop"><button type="button" data-act="logout">退出登录</button></div>` : ""}</div>`;
+    return `<header class="page-tabs"><div class="page-tabs-scroll">${items}</div>${user}</header>`;
+  }
   function shell(title, note, content) {
-    return `<div class="layout">${sider()}<section class="main"><header class="topbar"><div class="crumb">${esc(title)}${note ? `<small>${esc(note)}</small>` : ""}</div><div class="top-search"><input data-bind="q" data-live="1" placeholder="搜索配置" value="${esc(S.q)}"/></div><a class="user-btn" href="#/system"><span class="avatar">${esc(meName().slice(0, 1))}</span>${esc(meName())}</a></header><div class="page">${content}</div></section></div>${overlay()}`;
+    return `<div class="layout">${sider()}<section class="main">${tabBar()}<div class="page">${content}</div></section></div>${overlay()}`;
   }
   function pageLogin() {
     const L = S.login;
-    return `<div class="login-page"><header class="login-top"><a href="index.html">仲圣互联网医院</a><span>医生端开发配置</span></header><div class="login-wrap"><div class="login-card"><div class="brand-mark">配</div><h1>开发配置</h1><p class="lead">下发业务、档位和目录，并处理证照、订单和结算</p><div class="field"><input class="grow" data-bind="login.phone" placeholder="手机号" value="${esc(L.phone)}"/></div><div class="field"><input class="grow" data-bind="login.code" placeholder="验证码，原型可留空" value="${esc(L.code)}"/><button type="button" class="btn-code" data-act="send-code">${L.sent ? "已发送" : "获取验证码"}</button></div><label class="agree"><input type="checkbox" data-bind="login.agree" ${L.agree ? "checked" : ""}/>已阅读并同意《用户协议》《隐私政策》</label><button type="button" class="btn btn-primary btn-block" data-act="login-ok" ${L.agree ? "" : "disabled"}>进入后台</button><p class="note" style="text-align:center">原型不会发送短信。勾选协议后即可进入。</p></div></div></div>${overlay()}`;
+    return `<div class="login-page"><header class="login-top"><a href="index.html">仲圣互联网医院</a><span>医生端开发配置</span></header><div class="login-wrap"><div class="login-card"><div class="brand-mark">配</div><h1>开发配置</h1><p class="lead">下发业务、档位和目录，并处理证照、订单和结算</p><div class="field"><input class="grow" data-bind="login.phone" placeholder="手机号" value="${esc(L.phone)}"/></div><div class="field"><input class="grow" data-bind="login.code" placeholder="验证码，原型可留空" value="${esc(L.code)}"/>${codeBtn()}</div><label class="agree"><input type="checkbox" data-bind="login.agree" ${L.agree ? "checked" : ""}/>已阅读并同意《用户协议》《隐私政策》</label><button type="button" class="btn btn-primary btn-block" data-act="login-ok" ${L.agree ? "" : "disabled"}>进入后台</button><p class="note" style="text-align:center">原型不会发送短信。勾选协议后即可进入。</p></div></div></div>${overlay()}`;
   }
 
   function pageHome() {
@@ -519,8 +573,16 @@
     const table = `<div class="table-wrap"><table class="table"><thead><tr><th>时间</th><th>标题</th><th>正文</th><th class="ops">操作</th></tr></thead><tbody>${rows.map(({ n, i }) => `<tr><td><input class="control" data-bind="notices.${i}.time" value="${esc(n.time || "")}"/></td><td><input class="control" data-bind="notices.${i}.title" value="${esc(n.title)}"/></td><td><input class="control" data-bind="notices.${i}.body" value="${esc(n.body)}"/></td><td class="ops"><button type="button" class="btn btn-text" data-act="del-id" data-list="notices" data-id="${n.id}">删除</button></td></tr>`).join("") || `<tr><td class="empty" colspan="4">还没有平台公告</td></tr>`}</tbody></table></div>`;
     return block("平台公告", `<p class="sub">下发到医生端通知里的「平台公告」。工作室消息由接诊、拍方这些动作自己产生。</p><div class="toolbar"><button type="button" class="btn btn-primary" data-act="notice-new">新增公告</button></div>${table}`);
   }
+  function syncCampaign() {
+    const list = Array.isArray(S.campaigns) ? S.campaigns : [];
+    const on = list.find((x) => x.on);
+    const pick = on || list[0];
+    S.campaign = { on: !!on, title: pick ? pick.name : "活动", body: pick ? (pick.body || "") : "" };
+  }
   function pageCampaign() {
-    return block("膏方节", `<p class="sub">关闭后，医生端工作室不再显示这场活动。</p>${swRow("活动开启", "", "campaign.on")}<div class="form-grid">${lab("标题", txt("campaign.title"))}${lab("说明", area("campaign.body"))}</div>`) + block("海报模版", `<p class="sub">医生做海报时从这里选模版。</p>${editor("posterTpls", "新模版名")}`);
+    const kinds = ["专题活动", "优惠活动", "患教活动"];
+    const rows = (S.campaigns || []).map((c, i) => `<tr><td><input class="control" data-bind="campaigns.${i}.name" value="${esc(c.name)}"/></td><td><select class="control" data-bind="campaigns.${i}.kind">${kinds.map((k) => `<option ${c.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></td><td><input class="control" data-bind="campaigns.${i}.start" value="${esc(c.start || "")}"/></td><td><input class="control" data-bind="campaigns.${i}.end" value="${esc(c.end || "")}"/></td><td><input class="control" data-bind="campaigns.${i}.body" value="${esc(c.body || "")}"/></td><td>${tag(c.on ? "展示中" : "未展示")}</td><td><button type="button" class="switch${c.on ? " on" : ""}" data-act="toggle" data-path="campaigns.${i}.on" aria-label="展示"></button></td><td class="ops"><button type="button" class="btn btn-text" data-act="del-id" data-list="campaigns" data-id="${c.id}">删除</button></td></tr>`).join("");
+    return block("营销活动", `<p class="sub">医生端工作室展示第一场已开启的活动。全部关闭后，工作室不再出现活动入口。</p><div class="toolbar"><button type="button" class="btn btn-primary" data-act="campaign-new">新增活动</button></div><div class="table-wrap"><table class="table"><thead><tr><th>活动</th><th>类型</th><th>开始</th><th>结束</th><th>说明</th><th>状态</th><th>工作室展示</th><th class="ops">操作</th></tr></thead><tbody>${rows || `<tr><td class="empty" colspan="8">还没有营销活动</td></tr>`}</tbody></table></div>`) + block("海报模版", `<p class="sub">医生做海报时从这里选模版。</p>${editor("posterTpls", "新模版名")}`);
   }
   function orderAct(o) {
     const ask = String(o.kind).includes("问诊");
@@ -602,11 +664,14 @@
       return;
     }
     if (name === "login") { app.innerHTML = pageLogin(); restore(bind, caret); return; }
+    touchTab(name);
     const meta = META[name] || META.home;
     const fn = FNS[name] || pageHome;
     let html = "";
     try { html = fn(); } catch (err) { html = `<section class="card pad"><h2>页面没有打开</h2><p>${esc(err && err.message)}</p></section>`; }
     app.innerHTML = shell(meta[0], meta[1], html);
+    const currentTab = app.querySelector(".page-tab.on");
+    if (currentTab && currentTab.scrollIntoView) currentTab.scrollIntoView({ inline: "nearest", block: "nearest" });
     restore(bind, caret);
   }
   function restore(bind, caret) {
@@ -636,6 +701,10 @@
 
   document.body.addEventListener("click", (e) => {
     const t = e.target.closest("[data-act]");
+    if (S.userMenu && !e.target.closest(".user-menu")) {
+      S.userMenu = false;
+      if (!t) { render(); return; }
+    }
     if (!t) return;
     const act = t.dataset.act;
     const id = t.dataset.id;
@@ -651,7 +720,7 @@
     }
     if (act === "mask") { if (e.target.classList.contains("modal-mask")) { S.modal = null; render(); } return; }
     if (act === "close") { S.modal = null; render(); return; }
-    if (act === "send-code") { S.login.sent = true; toast("验证码仅作演示"); return; }
+    if (act === "send-code") { if (codeLeft > 0) return; S.login.sent = true; armCodeWait(); toast("验证码仅作演示"); return; }
     if (act === "login-ok") {
       if (!S.login.agree) return;
       const phone = (S.login.phone || "").trim();
@@ -663,7 +732,22 @@
       go("#/home");
       return;
     }
-    if (act === "logout") { S.auth = false; sessionStorage.removeItem("zs-admin"); go("#/login"); return; }
+    if (act === "user-menu") { S.userMenu = !S.userMenu; render(); return; }
+    if (act === "tab-close") {
+      if (!Array.isArray(S.tabs)) S.tabs = [];
+      const i = S.tabs.indexOf(id);
+      if (i < 0) return;
+      S.tabs.splice(i, 1);
+      rememberTabs();
+      if (route() !== id) { render(); return; }
+      const next = S.tabs[i] || S.tabs[i - 1] || "home";
+      if (S.tabs.indexOf(next) < 0) S.tabs.push(next);
+      rememberTabs();
+      if ((location.hash || "") === "#/" + next) render();
+      else go("#/" + next);
+      return;
+    }
+    if (act === "logout") { S.userMenu = false; S.auth = false; sessionStorage.removeItem("zs-admin"); go("#/login"); return; }
     if (act === "reset-demo") { localStorage.removeItem(KEY); const auth = S.auth; S = baseState(); S.auth = auth; toast("已恢复示例数据"); return; }
     if (act === "toggle") { setPath(t.dataset.path, !getPath(t.dataset.path)); done(); return; }
     if (act === "arr-toggle") {
@@ -787,6 +871,11 @@
     if (act === "classic-new") { S.classicItems.unshift({ id: "c" + Date.now(), type: "条目", name: "新条目", brief: "请补充说明" }); done("已新增条目"); return; }
     if (act === "tongue-new") { S.tongue.push({ id: "tg" + Date.now(), era: "现代舌诊", group: "新分类", items: "" }); done("已新增分类"); return; }
     if (act === "convert-new") { S.convert.push({ id: "cv" + Date.now(), name: "新单位", gram: 1 }); done("已新增换算"); return; }
+    if (act === "campaign-new") {
+      S.campaigns.push({ id: "mk" + Date.now(), name: "新活动", kind: "专题活动", start: "2026-12-10", end: "2026-12-31", body: "请补充活动说明", on: false });
+      done("已新增活动，默认不展示");
+      return;
+    }
     if (act === "notice-new") {
       openModal("发公告", `<label class="sub">标题</label><input class="control" id="n-title"/><label class="sub">正文</label><textarea class="control" id="n-body"></textarea>`, `<button type="button" class="btn btn-ghost" data-act="close">取消</button><button type="button" class="btn btn-primary" data-act="notice-save">发布</button>`);
       return;
@@ -993,7 +1082,7 @@
     save();
     if (!el.dataset.live) render();
   });
-  window.addEventListener("hashchange", () => { S.q = ""; S.modal = null; render(); });
+  window.addEventListener("hashchange", () => { S.q = ""; S.modal = null; S.userMenu = false; render(); });
   if (window.ZSLoop) ZSLoop.watch(() => {
     const dump = ZSLoop.read();
     if (!dump || dump.ver !== 1 || (dump.rev || 0) === (S._rev || 0)) return;
@@ -1004,6 +1093,10 @@
     S._rev = dump.rev || 0;
     render();
   });
+  try {
+    const savedTabs = JSON.parse(sessionStorage.getItem("zs-admin-tabs") || "[]");
+    if (Array.isArray(savedTabs)) S.tabs = savedTabs.filter(knownPage);
+  } catch (e) {}
   if (!location.hash || location.hash === "#") location.hash = document.body.dataset.entry || "#/login";
   else render();
 })();
